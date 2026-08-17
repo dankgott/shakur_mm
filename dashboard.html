@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SMS Spam Moderation Dashboard</title>
+    <!-- Icon -->
+    <link rel="icon" class="icon" href="{{ url_for('static', filename='/images/Wild_SideX.png') }}" type="image/png">
+
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-gray-100 font-sans p-6">
+    <div class="max-w-5xl mx-auto space-y-6">
+        <h1 class="text-3xl font-bold text-gray-800"><img src="{{ url_for('static', filename='/images/Wild_SideX.png') }}" alt="Icon" class="w-10 h-10 inline-block mr-3"> SMS Spam Moderation Dashboard</h1>
+
+        <!-- Analytics Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-lg shadow">
+                <p class="text-gray-500 text-sm">Total Messages</p>
+                <p class="text-2xl font-bold">{{ total }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <p class="text-gray-500 text-sm">Spam Detected</p>
+                <p class="text-2xl font-bold text-red-600">{{ spam_count }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <p class="text-gray-500 text-sm">Normal (Ham)</p>
+                <p class="text-2xl font-bold text-green-600">{{ ham_count }}</p>
+            </div>
+            <div class="bg-white p-4 rounded-lg shadow">
+                <p class="text-gray-500 text-sm">Spam Ratio</p>
+                <p class="text-2xl font-bold text-blue-600">{{ spam_percentage }}%</p>
+            </div>
+        </div>
+
+        <!-- Input Forms Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Single Message Form -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-semibold mb-4">Test Single Message</h2>
+                <form method="POST" class="space-y-4">
+                    <input type="text" name="message" placeholder="Type an SMS message..." 
+                           class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <button type="submit" class="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 font-medium">Classify Message</button>
+                </form>
+            </div>
+
+            <!-- CSV Batch Upload Form -->
+            <div class="bg-white p-6 rounded-lg shadow">
+                <h2 class="text-xl font-semibold mb-4">Batch Upload CSV</h2>
+                <p class="text-gray-600 text-sm mb-4">Upload a CSV file containing SMS messages to analyze them in bulk.</p>
+                <ul class="list-disc list-inside text-gray-600 text-sm mb-4">
+                    <li>Make sure your CSV file has a column header named either <code>message</code> or <code>text</code> containing the SMS strings you want to evaluate.</li>
+                </ul>
+                <form method="POST" enctype="multipart/form-data" class="space-y-4">
+                    <input type="file" name="file" accept=".csv" required
+                           class="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                    <button type="submit" class="w-full bg-green-600 text-white py-2 rounded-lg hover:bg-green-700 font-medium">Upload & Analyze</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Message Logs Table -->
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <h2 class="text-xl font-semibold p-6 pb-2">Analysis History</h2>
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 border-b text-gray-600 text-sm">
+                        <th class="p-4">Message Text</th>
+                        <th class="p-4">Prediction</th>
+                        <th class="p-4">Spam Probability</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200">
+                    {% for msg in messages %}
+                    <tr>
+                        <td class="p-4 text-gray-800">{{ msg.text }}</td>
+                        <td class="p-4">
+                            <span class="px-2 py-1 rounded text-xs font-semibold {% if msg.prediction == 'Spam' %} bg-red-100 text-red-700 {% else %} bg-green-100 text-green-700 {% endif %}">
+                                {{ msg.prediction }}
+                            </span>
+                        </td>
+                        <td class="p-4 text-gray-600">{{ "%.2f"|format(msg.probability) }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="3" class="p-4 text-center text-gray-500">No messages analyzed yet.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="bg-gray-100 rounded-lg shadow overflow-hidden">
+            <h2 class="text-xl font-semibold p-6 pb-2">Visualize Data</h2>
+            <canvas id="myChart" class="w-full h-full"></canvas>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0"></script>
+    <script>
+        const data = {
+            labels: ['Spam', 'Ham'],
+            datasets: [{
+                label: 'Message Classification',
+                data: [{{ spam_count }}, {{ ham_count }}],
+                backgroundColor: [
+                    'rgba(255, 99, 132, 0.7)',
+                    'rgba(75, 192, 192, 0.7)'
+                ],
+                borderColor: [
+                    'rgba(255, 99, 132, 1)',
+                    'rgba(75, 192, 192, 1)'
+                ],
+                borderWidth: 1
+            }]
+        };
+
+        const config = new Chart("myChart", {
+            type: 'pie',
+            data: data,
+            options: {
+                responsive: true,
+                plugins: {
+                legend: {
+                    position: 'top',
+                },
+                title: {
+                    display: true,
+                    text: 'Chart.js Pie Chart'
+                }
+                }
+            },
+        });
+    </script>
+</body>
+</html>
